@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Choice, Sheet, Stepper } from '../components/common';
-import { freeStep, num, unitW, unitWLong } from '../lib/format';
+import { FEEL_LABEL, freeStep, num, unitW, unitWLong } from '../lib/format';
 import { lastEntry, pinAfter, splitLoad } from '../lib/logic';
 import { getActive, getConfig, getSessions, sessionById, updateActive, updateSession } from '../lib/store';
+import { FEELS } from '../lib/types';
 import type { ActiveLift, Feel, LiftDef, SessionLift, SetRec } from '../lib/types';
 import { closeOverlay } from '../ui';
 import type { Target } from '../ui';
@@ -169,7 +170,7 @@ export function LogSet({ target, li, si }: { target: Target; li: number; si: num
 
       <div class="field">
         <p class="lab" id="feel-l">How did it feel?</p>
-        <Choice<Feel> label="How did it feel?" value={st.feel as Feel} options={[['easy', 'Easy'], ['good', 'Good'], ['hard', 'Very hard']]} onPick={(v) => up((s) => ({ feel: s.feel === v ? '' : v }))} />
+        <Choice<Feel> label="How did it feel?" value={st.feel as Feel} options={FEELS.map((f) => [f, FEEL_LABEL[f]])} onPick={(v) => up((s) => ({ feel: s.feel === v ? '' : v }))} />
       </div>
       <div class="field">
         <label for="f-note">Note for next time</label>

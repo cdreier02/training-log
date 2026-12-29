@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Confirm, Sheet } from '../components/common';
 import { isDateStr, longDate, todayStr } from '../lib/dates';
 import { estimateKcal } from '../lib/effort';
-import { isBody, num, runLine, sessionLength } from '../lib/format';
+import { FEEL_LABEL, isBody, num, runLine, sessionLength } from '../lib/format';
 import { getConfig, sessionById, updateSession } from '../lib/store';
 import { openOverlay, toast } from '../ui';
 
@@ -138,7 +138,7 @@ export function SessionEdit({ id }: { id: string }) {
                         </>
                       )}
                     </span>
-                    <span class="s">{x.feel ? (x.feel === 'hard' ? 'Very hard' : x.feel === 'good' ? 'Good' : 'Easy') : 'Set ' + (si + 1)}</span>
+                    <span class="s">{x.feel ? FEEL_LABEL[x.feel] : 'Set ' + (si + 1)}</span>
                   </button>
                 </li>
               );

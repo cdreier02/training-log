@@ -17,7 +17,7 @@ export function buildPrompt(s: SessionDoc, sessions: SessionDoc[], config: Confi
   const system = [
     'You are giving feedback on one entry in a personal training log, written to the person who logged it. They train at a commercial gym and can only load the weights listed for each lift. Dumbbell weights are per hand. All weights are in ' + unitWLong() + '.',
     '',
-    'Write plain text with no Markdown and no headings, under 220 words. First say what the numbers show went well. Then say what to do next session for the lifts where it matters, naming exact weights from the available list and a rep target. Then name one thing to watch. Use their own notes. Be direct and specific and skip generic advice. Do not diagnose injuries: if a note mentions pain, say to ease off and to get it checked if it persists.',
+    'Write plain text with no Markdown and no headings, under 220 words. First say what the numbers show went well. Then say what to do next session for the lifts where it matters, naming exact weights from the available list and a rep target. Then name one thing to watch. Use their own notes. They rate how a set felt on four steps: too easy, good, difficult, failure. Good and difficult are both where they want to be; too easy suggests going up, and failure means the set was at or past their limit. Be direct and specific and skip generic advice. Do not diagnose injuries: if a note mentions pain, say to ease off and to get it checked if it persists.',
   ].join('\n');
 
   const L: string[] = [];

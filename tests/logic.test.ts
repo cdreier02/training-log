@@ -110,8 +110,10 @@ describe('nudge', () => {
     expect(nudge(PRESS, noted('Left shoulder a bit sore.'))).toBe('');
     expect(nudge(PRESS, noted('Felt good.'))).not.toBe('');
   });
-  it('stays quiet when a set was very hard, the weights were mixed, or there is nowhere to go', () => {
+  it('stays quiet when a set was difficult or failure, the weights were mixed, or there is nowhere to go', () => {
     expect(nudge(PRESS, entry([{ w: 30, r: 10 }, { w: 30, r: 10 }, { w: 30, r: 10, feel: 'hard' }]))).toBe('');
+    expect(nudge(PRESS, entry([{ w: 30, r: 10 }, { w: 30, r: 10 }, { w: 30, r: 10, feel: 'fail' }]))).toBe('');
+    expect(nudge(PRESS, entry([{ w: 30, r: 10, feel: 'easy' }, { w: 30, r: 10, feel: 'good' }, { w: 30, r: 10, feel: 'good' }]))).not.toBe('');
     expect(nudge(PRESS, entry([...sets(35, 10), ...sets(30, 10, 10)]))).toBe('');
     expect(nudge(PRESS, entry(sets(40, 10, 10, 10)))).toBe('');
     expect(nudge(HANG, { s: session('2026-03-02', []), l: did(HANG, sets(0, 30, 30, 30)) })).toBe('');

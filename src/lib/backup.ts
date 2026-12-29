@@ -5,7 +5,7 @@
 import { isDateStr, toDate } from './dates';
 import { runLine, unitD, unitW } from './format';
 import { serializeDocs } from './merge';
-import { DEFAULT_PREFS } from './types';
+import { DEFAULT_PREFS, FEELS } from './types';
 import type { ActiveCircuit, ActiveDoc, ActiveLift, Circuit, ConfigDoc, Doc, DocMap, Feedback, Kind, LiftDef, PlanSet, Prefs, Routine, Run, SessionDoc, SessionLift, SetRec } from './types';
 
 type Raw = Record<string, unknown>;
@@ -31,7 +31,8 @@ function normSet(v: unknown): SetRec | null {
   if (!isObj(v)) return null;
   const r = fin(v.r);
   const s: SetRec = { w: nonNeg(v.w), r: r == null ? null : Math.max(0, Math.min(999, Math.round(r))) };
-  if (v.feel === 'easy' || v.feel === 'good' || v.feel === 'hard') s.feel = v.feel;
+  const feel = FEELS.find((f) => f === v.feel);
+  if (feel) s.feel = feel;
   const t = fin(v.t);
   if (t != null && t > 0 && t < 1e14) s.t = Math.round(t);
   return s;

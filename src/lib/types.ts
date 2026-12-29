@@ -3,7 +3,13 @@
 
 export type Kind = 'dumbbell' | 'stack' | 'barbell' | 'bodyweight';
 export type RepUnit = 'reps' | 'sec';
-export type Feel = 'easy' | 'good' | 'hard';
+/**
+ * How a set felt, easiest first. The stored words are older than the labels: 'hard'
+ * is what the log has always used for the top of a three-step scale, and is now shown
+ * as "Difficult", with 'fail' above it. Stored ratings are never rewritten.
+ */
+export const FEELS = ['easy', 'good', 'hard', 'fail'] as const;
+export type Feel = (typeof FEELS)[number];
 export type WeightUnit = 'lb' | 'kg';
 export type DistUnit = 'mi' | 'km';
 

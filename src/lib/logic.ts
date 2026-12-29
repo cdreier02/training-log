@@ -280,7 +280,7 @@ const HOLD_WORDS = /\b(hard|harder|difficult|tough|heavy|struggl\w*|grind\w*|hol
 
 /**
  * A suggestion to go up, only when last time leaves no doubt: every planned set
- * done at one weight, every count at or above target, none marked very hard,
+ * done at one weight, every count at or above target, none marked difficult or failure,
  * and nothing in the note saying to hold.
  */
 export function nudge(def: LiftDef | null, last: Entry | null): string {
@@ -290,7 +290,7 @@ export function nudge(def: LiftDef | null, last: Entry | null): string {
   const w = sets[0].w;
   if (!w || !sets.every((s) => s.w === w)) return '';
   if (!sets.every((s) => s.r != null && s.r >= (def.reps || 10))) return '';
-  if (sets.some((s) => s.feel === 'hard')) return '';
+  if (sets.some((s) => s.feel === 'hard' || s.feel === 'fail')) return '';
   if (HOLD_WORDS.test(last.l.note || '')) return ''; // their own note for next time outranks a suggestion
   const next = nextLoad(def, w);
   if (next == null) return '';

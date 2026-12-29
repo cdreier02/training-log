@@ -97,8 +97,8 @@ export function sumR(sets: ReadonlyArray<{ r: number | null }>): number | null {
   return t;
 }
 
-export const FEEL_WORD: Record<Feel, string> = { easy: 'easy', good: 'good', hard: 'very hard' };
-export const FEEL_LABEL: Record<Feel, string> = { easy: 'Easy', good: 'Good', hard: 'Very hard' };
+export const FEEL_WORD: Record<Feel, string> = { easy: 'too easy', good: 'good', hard: 'difficult', fail: 'like failure' };
+export const FEEL_LABEL: Record<Feel, string> = { easy: 'Too easy', good: 'Good', hard: 'Difficult', fail: 'Failure' };
 
 export function feelLine(sets: SetRec[]): string {
   const f = sets.map((s) => (s.feel ? FEEL_WORD[s.feel] : null));

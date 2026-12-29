@@ -39,7 +39,7 @@ describe('feelLine', () => {
     expect(feelLine([{ w: 1, r: 1, feel: 'good' }, { w: 1, r: 1, feel: 'good' }])).toBe('Felt good.');
   });
   it('names the set when only some were rated', () => {
-    expect(feelLine([{ w: 1, r: 1 }, { w: 1, r: 1, feel: 'hard' }])).toBe('Felt very hard on set 2.');
+    expect(feelLine([{ w: 1, r: 1 }, { w: 1, r: 1, feel: 'hard' }])).toBe('Felt difficult on set 2.');
   });
   it('says nothing when nothing was rated', () => {
     expect(feelLine(sets(1, 1, 1))).toBe('');

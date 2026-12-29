@@ -103,6 +103,20 @@ describe('reading an export from the original artifact', () => {
     s_20260305_seed: { type: 'session', date: '2026-03-05', startedAt: '2026-03-05T18:00:00.000Z', endedAt: '2026-03-05T18:00:00.000Z', routineId: '', routineName: 'Run', lifts: [], run: { mi: 1, min: 0, note: '' } },
   };
 
+  it('keeps all four ratings, leaves old ones as stored, and drops unknown ones', () => {
+    const sets = ['easy', 'good', 'hard', 'fail', 'brutal'].map((feel) => ({ w: 20, r: 10, feel }));
+    const d = normalizeDoc({ type: 'session', date: '2026-03-02', routineName: 'Day A', lifts: [{ id: 'press', name: 'Press', kind: 'dumbbell', sets }] }, 's_1') as SessionDoc;
+    expect(d.lifts[0].sets.map((x) => x.feel)).toEqual(['easy', 'good', 'hard', 'fail', undefined]);
+  });
+
+  it('gets a failure rating back after an older version of the app dropped it', () => {
+    const mine = session('2026-03-02', [did(PRESS, [{ w: 30, r: 8, feel: 'fail' }])]);
+    const stripped = session('2026-03-02', [did(PRESS, [{ w: 30, r: 8 }])]);
+    const m = mergeDocs({ [mine.id]: mine }, { [mine.id]: stripped });
+    expect((m.merged[mine.id] as SessionDoc).lifts[0].sets[0].feel).toBe('fail');
+    expect(m.remoteStale).toBe(true);
+  });
+
   it('accepts a map of documents keyed by name', () => {
     const p = parseLog(JSON.stringify({ format: 'training-log', version: 1, docs: artifact }));
     expect(p.sessions).toBe(2);
