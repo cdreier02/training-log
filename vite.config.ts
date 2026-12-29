@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
@@ -5,6 +6,18 @@ import preact from '@preact/preset-vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
+
+// A short name for exactly this build, shown in Settings so it's plain which version
+// a phone is running: the commit it was built from.
+function buildId(): string {
+  const given = process.env.BUILD_ID || process.env.GITHUB_SHA;
+  if (given) return given.slice(0, 7);
+  try {
+    return execSync('git rev-parse --short=7 HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+  } catch {
+    return '';
+  }
+}
 
 // The page can hold a GitHub token, so the built app only runs its own code and
 // only talks to the two services it needs. Added at build time because the dev
@@ -36,6 +49,7 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
     __BUILD_DATE__: JSON.stringify(new Date().toISOString().slice(0, 10)),
+    __BUILD_ID__: JSON.stringify(buildId()),
   },
   plugins: [
     preact(),

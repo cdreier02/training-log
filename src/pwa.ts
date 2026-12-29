@@ -4,29 +4,150 @@
 
 import { registerSW } from 'virtual:pwa-register';
 import { device } from './lib/device';
-import { getActive, notify, subscribe } from './lib/store';
-import { ui } from './ui';
+import { feedback } from './lib/feedback';
+import { flushed, getActive, notify, subscribe } from './lib/store';
+import { sync } from './lib/sync';
+import { canReloadQuietly } from './lib/update';
+import type { UpdateSituation } from './lib/update';
+import { toast, ui } from './ui';
 
-let update: ((reload?: boolean) => Promise<void>) | null = null;
+/* ---------- updates ---------- */
 
+// A new version reaches the phone in three steps. The browser downloads it in the
+// background (it looks on launch, when the app comes back to the front, and every
+// half hour while it's open). It then waits, because swapping the code under a page
+// that is in use would break it. Finally the page reloads onto it: by itself when
+// nothing would be lost, or when the person taps Reload. The log is on the device,
+// not in the page, so a workout under way is still there after the reload.
+
+let reg: ServiceWorkerRegistration | null = null;
+let reloading = false;
+let applying = false;
+const CHECK_EVERY = 30 * 60_000;
+const RELOADED_AT = 'tl:reloaded-at', UPDATED = 'tl:updated';
+const BUILD = __APP_VERSION__ + ' ' + __BUILD_ID__ + ' ' + __BUILD_DATE__;
+
+export const updates: { checkedAt: number; checking: boolean } = { checkedAt: 0, checking: false };
+
+const session = {
+  get(k: string): string { try { return sessionStorage.getItem(k) ?? ''; } catch { return ''; } },
+  set(k: string, v: string): void { try { if (v) sessionStorage.setItem(k, v); else sessionStorage.removeItem(k); } catch { /* private window */ } },
+};
+
+function situation(): UpdateSituation {
+  const ae = document.activeElement;
+  // A reload that landed on a different build did its job; only one that changed nothing counts as a failed try.
+  const [stamp, from] = session.get(RELOADED_AT).split('|');
+  const at = from === BUILD ? +stamp : 0;
+  return {
+    sheets: ui.stack.length,
+    workout: !!getActive(),
+    typing: !!ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName),
+    busy: sync.status === 'syncing' || feedback.running,
+    sinceReload: at ? Date.now() - at : null,
+  };
+}
+
+async function reloadNow(): Promise<void> {
+  if (reloading) return;
+  reloading = true;
+  try { await flushed(); } catch { /* nothing more can be done for a failed write */ }
+  session.set(RELOADED_AT, Date.now() + '|' + BUILD);
+  session.set(UPDATED, '1');
+  location.reload();
+}
+
+/** Switches to the downloaded version and reloads onto it. */
 export function applyUpdate(): void {
-  if (update) void update(true);
-  else location.reload();
+  const waiting = reg?.waiting;
+  applying = true;
+  if (!waiting) { void reloadNow(); return; }
+  waiting.postMessage({ type: 'SKIP_WAITING' }); // the reload follows from 'controllerchange'
+  setTimeout(() => void reloadNow(), 4000); // in case the browser never reports the switch
+}
+
+function considerUpdate(): void {
+  if (!ui.updateReady || reloading) return;
+  if (canReloadQuietly(situation())) applyUpdate();
+}
+
+function markReady(): void {
+  if (!ui.updateReady) { ui.updateReady = true; notify(); }
+  considerUpdate();
+}
+
+/** A downloaded version that is waiting only counts as an update if a version is already running. */
+function noticeWaiting(): void {
+  if (reg?.waiting && navigator.serviceWorker.controller) markReady();
 }
 
 /**
  * Asks the browser to look for a new version right now. 'found' means one is being
- * downloaded or is waiting; the reload banner appears once it is ready.
+ * downloaded or is waiting; it is applied, or the reload banner appears, once ready.
  */
-export async function checkForUpdate(): Promise<'unavailable' | 'current' | 'found'> {
+export async function checkForUpdate(): Promise<'unavailable' | 'offline' | 'current' | 'found'> {
+  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return 'unavailable';
+  if (navigator.onLine === false) return 'offline';
+  if (updates.checking) return 'current';
+  updates.checking = true;
   try {
-    const reg = await navigator.serviceWorker?.getRegistration();
+    reg = reg ?? (await navigator.serviceWorker.getRegistration()) ?? null;
     if (!reg) return 'unavailable';
     await reg.update();
+    updates.checkedAt = Date.now();
+    noticeWaiting();
     return reg.installing || reg.waiting ? 'found' : 'current';
   } catch {
-    return 'unavailable';
+    return 'offline'; // the check itself is a network request
+  } finally {
+    updates.checking = false;
+    notify();
   }
+}
+
+function initUpdates(): void {
+  if (!('serviceWorker' in navigator)) return;
+  if (session.get(UPDATED)) {
+    session.set(UPDATED, '');
+    toast('Updated to the latest version.');
+  }
+  // Another tab (or this one) switched versions: the code on this page is now the old one.
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;
+    if (applying || canReloadQuietly(situation())) void reloadNow();
+    else markReady();
+  });
+
+  registerSW({
+    immediate: true,
+    onNeedRefresh: markReady,
+    onNeedReload: () => void reloadNow(),
+    onRegisteredSW(_url, r) {
+      if (!r) return;
+      reg = r;
+      noticeWaiting();
+      r.addEventListener('updatefound', () => {
+        const sw = r.installing;
+        sw?.addEventListener('statechange', () => { if (sw.state === 'installed') noticeWaiting(); });
+      });
+      void checkForUpdate(); // on launch
+    },
+  });
+
+  // A phone app can stay open for weeks, so look again whenever it comes back to the front.
+  const back = () => { if (document.visibilityState === 'visible') { considerUpdate(); void checkForUpdate(); } };
+  document.addEventListener('visibilitychange', back);
+  window.addEventListener('pageshow', (e) => { if (e.persisted) back(); });
+  window.addEventListener('online', () => void checkForUpdate());
+  setInterval(() => { if (document.visibilityState === 'visible' && Date.now() - updates.checkedAt >= CHECK_EVERY) void checkForUpdate(); }, 60_000);
+  // An update that had to wait (a sheet was open, a workout was under way) goes in as soon as that's over.
+  let queued = false;
+  subscribe(() => {
+    if (!ui.updateReady || queued) return;
+    queued = true;
+    setTimeout(() => { queued = false; considerUpdate(); }, 400);
+  });
 }
 
 /* ---------- install ---------- */
@@ -142,16 +263,6 @@ export function initPwa(): void {
   subscribe(() => void syncWakeLock());
   document.addEventListener('visibilitychange', () => void syncWakeLock());
 
-  if (import.meta.env.PROD) {
-    update = registerSW({
-      immediate: true,
-      onNeedRefresh() { ui.updateReady = true; notify(); },
-      onRegisteredSW(_url, reg) {
-        if (!reg) return;
-        // A phone app can stay open for weeks; look for a new version when it comes back to the front.
-        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void reg.update().catch(() => {}); });
-      },
-    });
-  }
+  if (import.meta.env.PROD) initUpdates();
   try { void navigator.storage?.persist?.(); } catch { /* optional */ }
 }

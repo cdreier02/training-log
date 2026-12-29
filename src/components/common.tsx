@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { applyUpdate } from '../pwa';
-import { status } from '../lib/store';
+import { getActive, status } from '../lib/store';
 import { sync } from '../lib/sync';
 import { closeOverlay, openOverlay, ui } from '../ui';
 
@@ -49,7 +49,7 @@ export function Banner() {
       ) : null}
       {ui.updateReady ? (
         <p class="note act" role="status">
-          <span>A new version is ready.</span>
+          <span>A new version is ready.{getActive() ? ' Your workout is kept through the reload.' : ''}</span>
           <button class="link" onClick={applyUpdate}>Reload</button>
         </p>
       ) : null}
