@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Confirm, Sheet } from '../components/common';
 import { isDateStr, longDate, todayStr } from '../lib/dates';
-import { isBody, num, runLine } from '../lib/format';
-import { sessionById, updateSession } from '../lib/store';
+import { estimateKcal } from '../lib/effort';
+import { isBody, num, runLine, sessionLength } from '../lib/format';
+import { getConfig, sessionById, updateSession } from '../lib/store';
 import { openOverlay, toast } from '../ui';
 
 /**
@@ -45,6 +46,28 @@ export function SessionEdit({ id }: { id: string }) {
     if (v !== (s?.note ?? '')) updateSession(id, (x) => { if (v) x.note = v; else delete x.note; });
     return v;
   });
+  // Length and calories start as the app's own estimate and can be put right here.
+  // Changing the length re-estimates the calories; clearing the calories does too.
+  const lengthNow = s ? sessionLength(s) : null;
+  const mins = useDraft(lengthNow ? String(lengthNow) : '', (typed) => {
+    const v = Math.round(parseFloat(typed));
+    if (!s || !isFinite(v) || v < 1 || v > 1440) return lengthNow ? String(lengthNow) : '';
+    if (v !== lengthNow) {
+      updateSession(id, (x) => {
+        x.minutes = v;
+        const k = x.lifts.length ? estimateKcal(v, getConfig().prefs) : undefined;
+        if (k) x.kcal = k;
+      });
+    }
+    return String(v);
+  });
+  const kcal = useDraft(s?.kcal ? String(s.kcal) : '', (typed) => {
+    if (!s) return '';
+    const v = Math.round(parseFloat(typed));
+    const next = isFinite(v) && v >= 1 ? Math.min(20000, v) : s.lifts.length ? estimateKcal(sessionLength(s) ?? undefined, getConfig().prefs) : undefined;
+    if (next !== s.kcal) updateSession(id, (x) => { if (next) x.kcal = next; else delete x.kcal; });
+    return next ? String(next) : '';
+  });
   // The day is held the same way so a half-typed date isn't replaced by the saved one.
   const [day, setDay] = useState(s?.date ?? '');
   useEffect(() => { setDay(s?.date ?? ''); }, [s?.date]);
@@ -72,6 +95,22 @@ export function SessionEdit({ id }: { id: string }) {
           <input id="e-name" type="text" autocomplete="off" {...name} />
         </div>
       </div>
+
+      <div class="two" style="gap:10px">
+        <div class="field">
+          <label for="e-min">Length, minutes</label>
+          <input id="e-min" type="number" inputmode="numeric" min="1" max="1440" step="1" placeholder="Not known" {...mins} />
+        </div>
+        <div class="field">
+          <label for="e-kcal">Calories, about</label>
+          <input id="e-kcal" type="number" inputmode="numeric" min="0" step="1" placeholder={getConfig().prefs.bodyWeight ? 'Estimate' : 'Not estimated'} {...kcal} />
+        </div>
+      </div>
+      <p class="tiny muted" style="margin-top:6px">
+        {getConfig().prefs.bodyWeight
+          ? 'Both are the app’s estimate until you change them. Calories are worked out from the length and your body weight.'
+          : 'The length is the app’s estimate until you change it. Add your body weight in Settings to have calories estimated.'}
+      </p>
 
       {s.lifts.map((l, li) => (
         <section class="cur" key={l.id + li} style="margin-top:14px;margin-bottom:0" aria-label={l.name}>

@@ -133,6 +133,8 @@ export interface ActiveDoc extends DocBase {
   run: Run | null;
   /** When the most recent set was logged. Drives the rest timer. */
   lastSetAt?: number;
+  /** When the person last chose to keep going with a workout that had been left open. */
+  resumedAt?: number;
 }
 
 export interface SessionDoc extends DocBase {

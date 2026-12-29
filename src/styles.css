@@ -237,3 +237,11 @@ code, .code { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; 
 @media (min-width: 720px) {
   #app { padding-top: 48px; }
 }
+
+/* Where a session came from, when not this app. Quieter than a record tag. */
+.src { display: inline-block; margin-left: 8px; padding: 0 5px; border: 1px solid var(--edge); border-radius: 3px; color: var(--muted); font-family: 'Barlow', 'Helvetica Neue', Arial, sans-serif; font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: .02em; vertical-align: 2px; white-space: nowrap; }
+.effort { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-top: 6px; }
+.effort .num { font-size: 19px; }
+.effort .src { margin-left: 0; }
+.note.open { display: flex; flex-direction: column; gap: 10px; padding: 14px 12px; font-size: 15px; }
+.note.open .bar { justify-content: center; }

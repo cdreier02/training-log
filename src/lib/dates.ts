@@ -80,3 +80,9 @@ export function sincePhrase(ms: number, now = Date.now()): string {
   if (s < 86400) return Math.round(s / 3600) + ' hr ago';
   return shortDate(dateStr(new Date(ms)));
 }
+
+/** "6:40 pm", in the device's own time zone. */
+export function timeOfDay(ms: number): string {
+  const d = new Date(ms), h = d.getHours();
+  return (h % 12 || 12) + ':' + pad(d.getMinutes()) + (h < 12 ? ' am' : ' pm');
+}

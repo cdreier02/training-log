@@ -30,11 +30,15 @@ export const ui: {
   toast: string;
   histMode: 'lift' | 'session';
   histLift: string;
+  /** Which sessions the by-session list shows. */
+  histShow: 'all' | 'lifting' | 'outings';
+  /** How many rows of the by-session list are drawn so far. */
+  histRows: number;
   /** A new version has been downloaded and is waiting for a reload. */
   updateReady: boolean;
   /** The top sheet is on its way out and should ignore input. */
   closing: boolean;
-} = { tab: 'today', stack: [], toast: '', histMode: 'lift', histLift: '', updateReady: false, closing: false };
+} = { tab: 'today', stack: [], toast: '', histMode: 'lift', histLift: '', histShow: 'all', histRows: 40, updateReady: false, closing: false };
 
 const openers: (HTMLElement | null)[] = [];
 

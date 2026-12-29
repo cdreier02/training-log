@@ -34,6 +34,7 @@ export function RunSheet({ target }: { target: Target | { kind: 'solo' } }) {
       const now = Date.now(), date = isDateStr(f.date) ? f.date : todayStr();
       const stamp = date === todayStr() ? new Date(now).toISOString() : date + 'T12:00:00.000Z';
       const s: SessionDoc = { id: sessionId(date, now), type: 'session', updatedAt: now, date, startedAt: stamp, endedAt: stamp, routineId: '', routineName: 'Run', lifts: [], run };
+      if (run.min) s.minutes = Math.round(run.min);
       putSession(s);
       replaceOverlay({ type: 'report', id: s.id });
       return;

@@ -3,7 +3,8 @@ import { Banner, Choice, Head } from '../components/common';
 import { sessionBits } from '../lib/backup';
 import { shortDate, todayStr, yearOf } from '../lib/dates';
 import { fmtSets, isBody, paceLine, plural, runLine, topR, topW, unitDLong, unitWLong } from '../lib/format';
-import { bestSet, entriesFor, liftStory, weekCounts } from '../lib/logic';
+import { bestSet, entriesFor, liftStory, outingBests, outingKind, outings, weekCounts } from '../lib/logic';
+import type { Outing } from '../lib/logic';
 import { getConfig, getSessions, notify } from '../lib/store';
 import type { SessionDoc } from '../lib/types';
 import { openOverlay, setTab, ui } from '../ui';
@@ -59,12 +60,24 @@ export function History() {
   );
 
   if (ui.histMode === 'session') {
-    // Year headings appear only once the log spans more than the current year.
-    const years = byYear(sessions);
-    const showYears = years.length > 1 || years[0][0] !== yearOf(todayStr());
+    // With runs and hikes brought in from elsewhere the list can be mostly those, so it can be narrowed.
+    const nOut = sessions.reduce((t, s) => t + (s.lifts.length ? 0 : 1), 0);
+    const mixed = nOut > 0 && nOut < sessions.length;
+    const show = mixed ? ui.histShow : 'all';
+    const shown = show === 'all' ? sessions : sessions.filter((s) => (show === 'lifting' ? s.lifts.length > 0 : !s.lifts.length));
+    // Only the newest rows are drawn, and more on request: a few years of history is a long list.
+    const page = shown.slice(Math.max(0, shown.length - ui.histRows));
+    const years = byYear(page);
+    const showYears = years.length > 1 || years[0]?.[0] !== yearOf(todayStr());
+    const left = shown.length - page.length;
     return (
       <>
         {top}
+        {mixed ? (
+          <div style="margin-top:8px">
+            <Choice label="Which sessions" value={show} options={[['all', 'All'], ['lifting', 'Lifting'], ['outings', 'Cardio']]} onPick={(v) => { ui.histShow = v; ui.histRows = 40; notify(); }} />
+          </div>
+        ) : null}
         {years.map(([year, list]) => (
           <div key={year}>
             {showYears ? <h3 style="margin-top:18px">{year}</h3> : null}
@@ -72,7 +85,7 @@ export function History() {
               {list.map((s) => (
                 <li key={s.id}>
                   <button class="row" onClick={() => openOverlay({ type: 'report', id: s.id })}>
-                    <span class="n">{s.routineName || 'Session'}<span class="sub">{sessionBits(s)}</span></span>
+                    <span class="n">{s.routineName || 'Session'}{s.source?.app === 'strava' ? <span class="src">Strava</span> : null}<span class="sub">{sessionBits(s)}</span></span>
                     <span class="small muted nowrap">{shortDate(s.date)}</span>
                   </button>
                 </li>
@@ -80,6 +93,12 @@ export function History() {
             </ul>
           </div>
         ))}
+        {left > 0 ? (
+          <div class="gap-s stack-v">
+            <button class="btn ghost" onClick={() => { ui.histRows += 120; notify(); }}>Show earlier sessions</button>
+            <p class="tiny muted" style="text-align:center">{plural(left, 'more')}.</p>
+          </div>
+        ) : null}
       </>
     );
   }
@@ -89,9 +108,12 @@ export function History() {
   const order: string[] = [];
   for (const r of cfg.routines) for (const id of r.liftIds) { const d = cfg.lifts[id]; if (d && !names[id]) { names[id] = d.name; order.push(id); } }
   for (const s of sessions) for (const l of s.lifts || []) if (!names[l.id]) { names[l.id] = l.name; order.push(l.id); }
-  if (sessions.some((s) => s.run)) { names.__run = 'Runs'; order.push('__run'); }
+  // Hikes are kept apart from runs: a slow ten miles in the hills says nothing about running.
+  const kinds = new Set(sessions.map(outingKind));
+  if (kinds.has('run')) { names.__run = 'Runs'; order.push('__run'); }
+  if (kinds.has('hike')) { names.__hike = 'Hikes'; order.push('__hike'); }
   let sel = ui.histLift && names[ui.histLift] ? ui.histLift : '';
-  if (!sel) sel = order.find((id) => id === '__run' || entriesFor(sessions, id).length > 0) ?? order[0];
+  if (!sel) sel = order.find((id) => id === '__run' || id === '__hike' || entriesFor(sessions, id).length > 0) ?? order[0];
 
   const picker = (
     <div class="field">
@@ -102,22 +124,31 @@ export function History() {
     </div>
   );
 
-  if (sel === '__run') {
-    const runs = sessions.filter((s) => s.run);
-    const pts = runs.filter((s) => s.run!.mi).map((s) => ({ date: s.date, v: +s.run!.mi }));
+  if (sel === '__run' || sel === '__hike') {
+    const kind: Outing = sel === '__hike' ? 'hike' : 'run';
+    const word = kind, runs = outings(sessions, kind);
+    // Years of runs in one chart is a solid block of ink, so it shows the most recent ones.
+    const withDist = runs.filter((s) => s.run!.mi), CHARTED = 40;
+    const pts = withDist.slice(-CHARTED).map((s) => ({ date: s.date, v: +s.run!.mi }));
+    const capped = withDist.length > CHARTED;
+    const best = outingBests(runs);
+    const bests = [
+      best.longest && runs.length > 1 ? 'The longest was ' + runLine({ ...best.longest.run!, min: 0 }) + ' on ' + shortDate(best.longest.date) + '.' : '',
+      kind === 'run' && best.fastest && runs.length > 1 ? 'The fastest pace was ' + paceLine(best.fastest.run!) + ' on ' + shortDate(best.fastest.date) + '.' : '',
+    ].filter(Boolean).join(' ');
     return (
       <>
         {top}
         {picker}
-        <p style="margin-top:14px">{plural(runs.length, 'run')} logged.</p>
+        <p style="margin-top:14px">{plural(runs.length, word)} logged.{bests ? ' ' + bests : ''}</p>
         {pts.length ? (
           <figure style="margin:0">
-            <Chart pts={pts} label={'Distance per run in ' + unitDLong()} zero />
-            <figcaption class="tiny muted">Distance per run, in {unitDLong()}.</figcaption>
+            <Chart pts={pts} label={'Distance per ' + word + ' in ' + unitDLong()} zero />
+            <figcaption class="tiny muted">Distance per {word}, in {unitDLong()}.{capped ? ' The last ' + CHARTED + ' ' + word + 's.' : ''}</figcaption>
           </figure>
         ) : null}
         <div class="gap">
-          <h3>Recent runs</h3>
+          <h3>Recent {word}s</h3>
           <ul class="rows">
             {runs.slice().reverse().slice(0, 12).map((s) => {
               const sub = [paceLine(s.run!), s.run!.note].filter(Boolean).join('. ');
@@ -127,6 +158,7 @@ export function History() {
                     <span class="small muted nowrap" style="flex:none;width:52px">{shortDate(s.date)}</span>
                     <span class="n" style="flex:1">
                       <span class="num" style="font-size:19px">{runLine(s.run!)}</span>
+                      {s.source?.app === 'strava' ? <span class="src">Strava</span> : null}
                       {sub ? <span class="sub">{sub}</span> : null}
                     </span>
                   </button>

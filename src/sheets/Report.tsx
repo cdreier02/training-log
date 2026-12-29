@@ -4,7 +4,7 @@ import { buildPrompt, promptText } from '../lib/claude';
 import { longDate, shortDate, todayStr, yearOf } from '../lib/dates';
 import { device } from '../lib/device';
 import { feedback, requestFeedback, stopFeedback } from '../lib/feedback';
-import { feelLine, fmtSets, paceLine, reportText, runLine, sessionMinutes } from '../lib/format';
+import { feelLine, fmtSets, lengthPhrase, outingKind, paceLine, reportText, runLine, sessionLength } from '../lib/format';
 import { deltaLine, lastEntry, prFlags, prLine } from '../lib/logic';
 import { deleteSession, getConfig, getSessions, sessionById, updateSession } from '../lib/store';
 import { copyText, shareText } from '../pwa';
@@ -17,7 +17,7 @@ export function Report({ id }: { id: string }) {
   if (!s) return <Sheet title="Session"><p class="muted" style="margin-top:14px">This session has been deleted.</p></Sheet>;
 
   const sessions = getSessions();
-  const mins = sessionMinutes(s);
+  const mins = sessionLength(s);
   const d = device();
   const hasKey = !!d.apiKey;
   const running = feedback.running && feedback.id === id;
@@ -39,7 +39,14 @@ export function Report({ id }: { id: string }) {
   };
 
   return (
-    <Sheet title={s.routineName || 'Session'} pre={longDate(s.date) + ', ' + yearOf(s.date) + (mins ? ' · ' + mins + ' min' : '')}>
+    <Sheet title={s.routineName || 'Session'} pre={longDate(s.date) + ', ' + yearOf(s.date)}>
+      {mins || s.kcal || s.source?.app === 'strava' ? (
+        <p class="effort">
+          {mins ? <span><b class="num">{lengthPhrase(mins)}</b></span> : null}
+          {s.kcal ? <span title="Estimated from the session’s length and your body weight"><b class="num">About {s.kcal} cal</b> <span class="muted small">estimate</span></span> : null}
+          {s.source?.app === 'strava' ? <span class="src">Strava</span> : null}
+        </p>
+      ) : null}
       <ul class="rows rep" style="margin-top:10px">
         {(s.lifts || []).map((l, i) => {
           const prev = lastEntry(sessions, l.id, s);
@@ -59,7 +66,7 @@ export function Report({ id }: { id: string }) {
         })}
         {s.run ? (
           <li>
-            <div class="rlh"><span class="n">Run</span><span class="num v">{runLine(s.run)}</span></div>
+            <div class="rlh"><span class="n">{outingKind(s) === 'hike' ? 'Hike' : 'Run'}</span><span class="num v">{runLine(s.run)}</span></div>
             {paceLine(s.run) || s.run.note ? <p class="small muted">{[paceLine(s.run) ? paceLine(s.run) + '.' : '', s.run.note ? '“' + s.run.note + '”' : ''].filter(Boolean).join(' ')}</p> : null}
           </li>
         ) : null}

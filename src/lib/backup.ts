@@ -174,6 +174,8 @@ export function normalizeDoc(raw: unknown, idHint = ''): Doc | null {
     };
     const ls = fin(raw.lastSetAt);
     if (ls != null && ls > 0) a.lastSetAt = Math.round(ls);
+    const ra = fin(raw.resumedAt);
+    if (ra != null && ra > 0) a.resumedAt = Math.round(ra);
     // Circuits in the session, and only the ones some lift actually points at.
     const circuits: ActiveCircuit[] = [];
     for (const c of Array.isArray(raw.circuits) ? raw.circuits : []) {
@@ -296,6 +298,8 @@ export function sessionBits(s: SessionDoc): string {
   const sets = (s.lifts || []).reduce((t, l) => t + l.sets.length, 0);
   const bits: string[] = [];
   if (s.lifts && s.lifts.length) bits.push(s.lifts.length + (s.lifts.length === 1 ? ' lift' : ' lifts') + ', ' + sets + (sets === 1 ? ' set' : ' sets'));
-  if (s.run) bits.push(s.run.mi || s.run.min ? 'run ' + runLine(s.run) : 'run');
+  // A session that is only a run or a hike is named for it already, so the word isn't repeated.
+  const solo = !s.lifts?.length;
+  if (s.run) bits.push(s.run.mi || s.run.min ? (solo ? '' : 'run ') + runLine(s.run) : solo ? 'No distance logged' : 'run');
   return bits.join(', ');
 }

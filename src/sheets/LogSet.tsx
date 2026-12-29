@@ -8,6 +8,8 @@ import { closeOverlay } from '../ui';
 import type { Target } from '../ui';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
+/** Correcting a set changes what was done, not when. */
+const keepTime = (set: SetRec, was: SetRec | undefined): SetRec => (was?.t ? { ...set, t: was.t } : set);
 
 /** The lift this sheet is editing, wherever it lives. */
 function liftAt(target: Target, li: number): { l: SessionLift; plan: { w: number; r: number }[] } | null {
@@ -74,10 +76,12 @@ export function LogSet({ target, li, si }: { target: Target; li: number; si: num
       updateActive((a) => {
         const x = a.lifts[li];
         if (!x) return;
-        if (si < x.sets.length) x.sets[si] = set;
+        if (si < x.sets.length) x.sets[si] = keepTime(set, x.sets[si]);
         else {
-          x.sets.push(set);
-          a.lastSetAt = Date.now();
+          // The time each set is logged is what the session's length is worked out from.
+          const now = Date.now();
+          x.sets.push({ ...set, t: now });
+          a.lastSetAt = now;
           // Going heavier or lighter than planned usually holds for the rest of the lift,
           // so the sets still to come follow this one.
           const planned = x.plan[si]?.w;
@@ -91,7 +95,7 @@ export function LogSet({ target, li, si }: { target: Target; li: number; si: num
       updateSession(target.id, (s) => {
         const x = s.lifts[li];
         if (!x) return;
-        if (si < x.sets.length) x.sets[si] = set;
+        if (si < x.sets.length) x.sets[si] = keepTime(set, x.sets[si]);
         else x.sets.push(set);
         x.note = note;
       });

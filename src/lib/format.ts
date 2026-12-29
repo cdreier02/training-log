@@ -136,6 +136,35 @@ export function sessionMinutes(s: Pick<SessionDoc, 'startedAt' | 'endedAt'>): nu
   return m >= 3 && m <= 300 ? m : null;
 }
 
+export type Outing = 'run' | 'hike';
+
+/** Which kind of outing a session's distance is. A hike is told apart by the session's name. */
+export function outingKind(s: Pick<SessionDoc, 'run' | 'routineName'>): Outing | null {
+  if (!s.run) return null;
+  return /^\s*(hike|hiking|walk|walking)\b/i.test(s.routineName || '') ? 'hike' : 'run';
+}
+
+/** "52 min", "1 hr 5 min". */
+export function lengthPhrase(minutes: number): string {
+  const m = Math.max(1, Math.round(minutes));
+  if (m < 60) return m + ' min';
+  return Math.floor(m / 60) + ' hr' + (m % 60 ? ' ' + (m % 60) + ' min' : '');
+}
+
+/** The session's length: the stored figure, else the start and end stamps if they look like one visit. */
+export function sessionLength(s: Pick<SessionDoc, 'startedAt' | 'endedAt' | 'minutes'>): number | null {
+  return s.minutes ? Math.max(1, Math.round(s.minutes)) : sessionMinutes(s);
+}
+
+/** "Length: 52 min. About 240 cal (an estimate)." or '' when neither is known. */
+export function effortLine(s: Pick<SessionDoc, 'startedAt' | 'endedAt' | 'minutes' | 'kcal'>): string {
+  const m = sessionLength(s);
+  const bits: string[] = [];
+  if (m) bits.push('Length: ' + lengthPhrase(m) + '.');
+  if (s.kcal) bits.push('About ' + s.kcal + ' cal (an estimate).');
+  return bits.join(' ');
+}
+
 /** The plain-text report: what gets copied, shared, and sent to Claude. */
 export function reportText(s: SessionDoc): string {
   const lines = [(s.routineName || 'Session') + ', ' + longDate(s.date) + ', ' + yearOf(s.date)];
@@ -146,7 +175,9 @@ export function reportText(s: SessionDoc): string {
     if (l.note) t += ' Note: ' + l.note;
     lines.push(t);
   }
-  if (s.run) lines.push('Run: ' + runLine(s.run) + '.' + (s.run.note ? ' Note: ' + s.run.note : ''));
+  if (s.run) lines.push((outingKind(s) === 'hike' ? 'Hike: ' : 'Run: ') + runLine(s.run) + '.' + (s.run.note ? ' Note: ' + s.run.note : ''));
   if (s.note) lines.push('Session note: ' + s.note);
+  const effort = effortLine(s);
+  if (effort) lines.push(effort);
   return lines.join('\n');
 }

@@ -2,7 +2,8 @@
 // whether a set was a record. Pure functions over docs, no storage and no DOM.
 
 import { addDays, weekStart } from './dates';
-import { fmtW, freeStep, isBody, plural, sumR, topR, topW, wPhrase } from './format';
+import { fmtW, freeStep, isBody, outingKind, plural, sumR, topR, topW, wPhrase } from './format';
+import type { Outing } from './format';
 import type { ActiveCircuit, ActiveDoc, ActiveLift, Circuit, ConfigDoc, LiftDef, PlanSet, Routine, SessionDoc, SessionLift } from './types';
 
 export function uid(prefix: string): string {
@@ -211,14 +212,18 @@ export function pinAfter(A: ActiveDoc, li: number): number | null {
   return liftDone(l) ? null : li;
 }
 
-export function buildSession(A: ActiveDoc, now = Date.now()): SessionDoc {
+/**
+ * The finished session for the workout under way. `endedAt` is when it really
+ * ended, for a workout being closed long after its last set.
+ */
+export function buildSession(A: ActiveDoc, now = Date.now(), endedAt = now): SessionDoc {
   const s: SessionDoc = {
     id: sessionId(A.date, now),
     type: 'session',
     updatedAt: now,
     date: A.date,
     startedAt: A.startedAt,
-    endedAt: new Date(now).toISOString(),
+    endedAt: new Date(Math.max(endedAt, Date.parse(A.startedAt) || 0)).toISOString(),
     routineId: A.routineId,
     routineName: A.routineName,
     lifts: A.lifts.filter((l) => l.sets.length).map((l) => {
@@ -406,4 +411,32 @@ export function splitLoad(def: Pick<LiftDef, 'weights' | 'addOn'> | null, w: num
     if (ws.indexOf(b) >= 0) return { base: b, addOn: true };
   }
   return { base: +w || 0, addOn: false };
+}
+
+/* ---------- runs and hikes ---------- */
+
+export { outingKind };
+export type { Outing };
+
+/** Sessions with an outing of this kind, in the order given. */
+export function outings(sorted: SessionDoc[], kind: Outing): SessionDoc[] {
+  return sorted.filter((s) => outingKind(s) === kind);
+}
+
+export interface OutingBests {
+  /** The longest one, when any has a distance. */
+  longest: SessionDoc | null;
+  /** The fastest per unit of distance, among those of at least one unit with a time. */
+  fastest: SessionDoc | null;
+}
+
+export function outingBests(list: SessionDoc[]): OutingBests {
+  let longest: SessionDoc | null = null, fastest: SessionDoc | null = null;
+  for (const s of list) {
+    const r = s.run;
+    if (!r || !r.mi) continue;
+    if (!longest || r.mi > longest.run!.mi) longest = s;
+    if (r.min && r.mi >= 1 && (!fastest || r.min / r.mi < fastest.run!.min / fastest.run!.mi)) fastest = s;
+  }
+  return { longest, fastest };
 }
