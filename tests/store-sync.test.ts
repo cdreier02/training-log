@@ -461,6 +461,19 @@ describe('sync', () => {
     expect(gh.docs()[full.id]).toEqual(full);
   });
 
+  it('stops pushing once a value that needed rounding is synced', async () => {
+    const gh = fakeGitHub();
+    gh.seed({ config: config() });
+    await connect();
+    const id = 's_20260309_run';
+    store.putSession({ ...session('2026-03-09', [], { run: { mi: 3.107, min: 28, note: '' } }), id });
+    await sync.syncNow();
+    expect(store.sessionById(id)?.run).toEqual((gh.docs()[id] as SessionDoc).run);
+    const sha = gh.file!.sha;
+    await sync.syncNow();
+    expect(gh.file!.sha).toBe(sha);
+  });
+
   it('writes back entries it does not understand instead of dropping them', async () => {
     const gh = fakeGitHub();
     const fromTheFuture = { id: 'goal_1', type: 'goal', updatedAt: 9, target: '60s' };

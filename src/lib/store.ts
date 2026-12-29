@@ -120,7 +120,10 @@ function stampFor(id: string): number {
   return Math.max(Date.now(), (docs[id]?.updatedAt ?? 0) + 1);
 }
 
-function commit(list: Doc[]): void {
+function commit(changes: Doc[]): void {
+  // Kept in exactly the form it will be read back in. Otherwise a value that gets rounded
+  // on reading would look different from its own synced copy, and sync would push forever.
+  const list = changes.map((d) => normalizeDoc(d) ?? d);
   const next = { ...docs };
   for (const d of list) next[d.id] = d;
   docs = next;

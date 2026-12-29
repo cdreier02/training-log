@@ -36,7 +36,9 @@ export function workoutMinutes(s: Pick<SessionDoc, 'startedAt' | 'endedAt' | 'li
 
   const start = Date.parse(s.startedAt);
   const times = setTimes(s.lifts);
-  if (times.length) {
+  // Only if every set has a time: a workout begun on an older version of the app has them
+  // for its later sets alone, and would come out far too short.
+  if (times.length === nSets) {
     const first = times[0], last = times[times.length - 1];
     // Started in the app long before the first set (opened at home, lifted later): count from the first set.
     const from = isFinite(start) && first - start >= 0 && first - start <= 30 * MINUTE ? start : first - MIN_PER_SET * MINUTE;

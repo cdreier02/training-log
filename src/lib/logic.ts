@@ -276,7 +276,7 @@ export function nextLoad(def: Pick<LiftDef, 'weights' | 'addOn' | 'kind'>, w: nu
 }
 
 // Words in a note that mean "don't add weight yet", however the numbers look.
-const HOLD_WORDS = /\b(hard|harder|difficult|tough|heavy|struggl\w*|grind\w*|hold|holding|stay|staying|keep|keeping|pain\w*|hurt\w*|sore|tweak\w*|ache\w*|form)\b/i;
+const HOLD_WORDS = /\b(hard|harder|difficult|tough|heavy|struggl\w*|grind\w*|hold|holding|stay|staying|keep|keeping|pain\w*|hurt\w*|sore|fail\w*|tweak\w*|ache\w*|form)\b/i;
 
 /**
  * A suggestion to go up, only when last time leaves no doubt: every planned set

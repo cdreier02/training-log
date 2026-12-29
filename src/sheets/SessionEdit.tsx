@@ -16,19 +16,22 @@ import { openOverlay, toast } from '../ui';
 function useDraft(stored: string, commit: (typed: string) => string) {
   const [text, setText] = useState(stored);
   const editing = useRef(false);
+  // Set by typing, not by comparing: the saved value can move while the field has focus
+  // (a new length re-estimates the calories), and leaving it untouched must not undo that.
+  const typed = useRef(false);
   const latest = useRef({ text, stored, commit });
   latest.current = { text, stored, commit };
 
   // A change from elsewhere (another device) shows up unless the field is being typed in.
   useEffect(() => { if (!editing.current) setText(stored); }, [stored]);
   // Leaving the sheet with the back gesture never fires a blur, so save on the way out too.
-  useEffect(() => () => { const l = latest.current; if (l.text !== l.stored) l.commit(l.text); }, []);
+  useEffect(() => () => { const l = latest.current; if (typed.current && l.text !== l.stored) l.commit(l.text); }, []);
 
   return {
     value: text,
     onFocus: () => { editing.current = true; },
-    onInput: (e: Event) => setText((e.target as HTMLInputElement | HTMLTextAreaElement).value),
-    onBlur: () => { editing.current = false; setText(text !== stored ? commit(text) : stored); },
+    onInput: (e: Event) => { typed.current = true; setText((e.target as HTMLInputElement | HTMLTextAreaElement).value); },
+    onBlur: () => { const did = typed.current; editing.current = typed.current = false; setText(did && text !== stored ? commit(text) : stored); },
   };
 }
 

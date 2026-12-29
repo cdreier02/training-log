@@ -59,16 +59,27 @@ async function reloadNow(): Promise<void> {
 
 /** Switches to the downloaded version and reloads onto it. */
 export function applyUpdate(): void {
+  applying = true; // asked for by the person, so it goes ahead whatever is open
+  switchVersion();
+}
+
+/** The last step of an update nobody tapped for. Things may have been opened since it began. */
+function finishUpdate(): void {
+  if (reloading) return;
+  if (applying || canReloadQuietly(situation())) void reloadNow();
+  else markReady();
+}
+
+function switchVersion(): void {
   const waiting = reg?.waiting;
-  applying = true;
-  if (!waiting) { void reloadNow(); return; }
+  if (!waiting) { finishUpdate(); return; }
   waiting.postMessage({ type: 'SKIP_WAITING' }); // the reload follows from 'controllerchange'
-  setTimeout(() => void reloadNow(), 4000); // in case the browser never reports the switch
+  setTimeout(finishUpdate, 4000); // in case the browser never reports the switch
 }
 
 function considerUpdate(): void {
   if (!ui.updateReady || reloading) return;
-  if (canReloadQuietly(situation())) applyUpdate();
+  if (canReloadQuietly(situation())) switchVersion();
 }
 
 function markReady(): void {
@@ -115,14 +126,13 @@ function initUpdates(): void {
   const hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadController || reloading) return;
-    if (applying || canReloadQuietly(situation())) void reloadNow();
-    else markReady();
+    finishUpdate();
   });
 
   registerSW({
     immediate: true,
     onNeedRefresh: markReady,
-    onNeedReload: () => void reloadNow(),
+    onNeedReload: finishUpdate,
     onRegisteredSW(_url, r) {
       if (!r) return;
       reg = r;

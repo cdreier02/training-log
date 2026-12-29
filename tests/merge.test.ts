@@ -42,8 +42,11 @@ describe('mergeDocs', () => {
     const x = { ...a, note: 'one' }, y = { ...a, note: 'two' };
     expect((mergeDocs(map(x), map(y)).merged[a.id] as SessionDoc).note).toBe('two');
     expect(mergeDocs(map(x), map(y)).takeRemote).toEqual([a.id]);
-    expect((mergeDocs(map(y), map(x)).merged[a.id] as SessionDoc).note).toBe('two');
-    expect(mergeDocs(map(y), map(x)).remoteStale).toBe(true);
+    // The synced copy wins whichever it is, so a correction made in the file sticks.
+    expect((mergeDocs(map(y), map(x)).merged[a.id] as SessionDoc).note).toBe('one');
+    expect(mergeDocs(map(y), map(x)).remoteStale).toBe(false);
+    const wrong = { ...a, minutes: 144 }, right = { ...a, minutes: 44 };
+    expect((mergeDocs(map(wrong), map(right)).merged[a.id] as SessionDoc).minutes).toBe(44);
   });
   it('at equal stamps keeps the copy that carries more, so an older app version cannot strip fields', () => {
     const full: SessionDoc = { ...a, minutes: 48, kcal: 230, source: { app: 'artifact', id: 'w_3' } };

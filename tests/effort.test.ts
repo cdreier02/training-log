@@ -17,6 +17,10 @@ describe('workoutMinutes', () => {
     const s = session('2026-03-02', [did(PRESS, timed(30, 4, 8, 12)), did(ROW, timed(70, 30, 41))], { startedAt: iso(T0), endedAt: iso(T0 + 3 * 24 * HOUR) });
     expect(workoutMinutes(s)).toBe(41);
   });
+  it('does not trust set times that only cover part of the workout', () => {
+    const lifts = [did(PRESS, sets(30, 10, 10, 10)), did(ROW, timed(70, 42, 50, 60))];
+    expect(workoutMinutes(session('2026-03-02', lifts, { startedAt: iso(T0), endedAt: iso(T0 + 61 * MIN) }))).toBe(61);
+  });
   it('counts from the first set when the workout was opened long before it', () => {
     const s = session('2026-03-02', [did(PRESS, timed(30, 200, 206, 230))], { startedAt: iso(T0), endedAt: iso(T0 + 231 * MIN) });
     expect(workoutMinutes(s)).toBe(33); // 30 between first and last set, plus one set's worth before the first
@@ -162,6 +166,6 @@ describe('canReloadQuietly', () => {
   });
   it('will not reload twice in a row if an update does not take', () => {
     expect(canReloadQuietly({ ...idle, sinceReload: 5_000 })).toBe(false);
-    expect(canReloadQuietly({ ...idle, sinceReload: 120_000 })).toBe(true);
+    expect(canReloadQuietly({ ...idle, sinceReload: 40 * MIN })).toBe(true);
   });
 });

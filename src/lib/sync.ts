@@ -107,7 +107,7 @@ async function runSync(): Promise<void> {
     if (m.takeRemote.length) applyRemote(m.takeRemote.map((id) => m.merged[id]));
     if (m.remoteStale || !file) {
       try {
-        await ghPutFile(token, repo, SYNC_FILE, serializeDocs(m.merged, {}, remote.unread), file?.sha ?? null, 'Sync from ' + deviceLabel());
+        await ghPutFile(token, repo, SYNC_FILE, serializeDocs(m.merged, {}, remote.unread), file?.sha ?? null, 'Sync from ' + deviceLabel() + ' (' + __APP_VERSION__ + ')');
       } catch (e) {
         if (e instanceof GhError && e.kind === 'conflict' && attempt < 3) { stillWanted(); continue; } // someone else wrote first: read again
         throw e;

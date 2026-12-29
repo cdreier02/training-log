@@ -40,7 +40,11 @@ export function RunSheet({ target }: { target: Target | { kind: 'solo' } }) {
       return;
     }
     if (target.kind === 'active') updateActive((a) => { a.run = empty ? null : run; });
-    else updateSession(target.id, (s) => { if (empty) delete s.run; else s.run = run; });
+    else updateSession(target.id, (s) => {
+      // With no lifts the run's time is the session's length, so a new time moves both.
+      if (!s.lifts.length && run.min !== (s.run?.min ?? 0)) { if (run.min) s.minutes = Math.round(run.min); else delete s.minutes; }
+      if (empty) delete s.run; else s.run = run;
+    });
     closeOverlay();
   };
   const remove = () => {
