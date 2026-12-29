@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Banner, Confirm, Head } from '../components/common';
-import { clock, longDate, shortDate, todayStr, weekStart } from '../lib/dates';
+import { clock, dateStr, longDate, shortDate, timeOfDay, todayStr, weekStart } from '../lib/dates';
+import { lastSetTime, leftOpen, withEffort } from '../lib/effort';
 import { fmtPlan, fmtSets, isBody, num, plural, runLine } from '../lib/format';
 import { buildSession, circuitProgress, circuitStep, lastEntry, liftDone, newActive, nextStep, nudge, pinAfter, upNext } from '../lib/logic';
 import { finishActive, getActive, getConfig, getSessions, isEmpty, setActive, updateActive } from '../lib/store';
 import type { ActiveDoc, ActiveLift, LiftDef } from '../lib/types';
+import { isStandalone } from '../pwa';
 import { openOverlay, setTab } from '../ui';
 
 export function Today() {
@@ -13,6 +15,41 @@ export function Today() {
 
   const c = getConfig(), sessions = getSessions(), today = todayStr();
   if (!c.routines.length) {
+    if (isEmpty()) {
+      // A device with nothing on it yet. Most often that's someone moving over, so that comes first.
+      const installed = isStandalone();
+      return (
+        <>
+          <Banner />
+          <Head date={longDate(today)} title="Today" />
+          <p>Already have a log? Two steps bring all of it to this device.</p>
+          <ol class="steps">
+            <li>
+              <p><b>Install the app.</b></p>
+              {installed ? <p class="small muted">Done. You’re using the installed app.</p> : (
+                <>
+                  <p class="small muted">It then opens from your home screen and works with no signal.</p>
+                  <button class="link" onClick={() => openOverlay({ type: 'install' })}>Install on this device</button>
+                </>
+              )}
+            </li>
+            <li>
+              <p><b>Connect it to your log.</b></p>
+              <p class="small muted">Paste a GitHub token once. Your whole history and your plan arrive on the first sync, and stay in step from then on.</p>
+              <button class="btn" style="margin-top:8px" onClick={() => openOverlay({ type: 'sync' })}>Set up sync</button>
+            </li>
+          </ol>
+          <div class="gap">
+            <h3>Starting fresh</h3>
+            <p class="small muted" style="margin-top:4px">Add the lifts you do and the weights your gym has, and this screen will have your next session ready.</p>
+            <div class="gap-s stack-v">
+              <button class="btn ghost" onClick={() => setTab('plan')}>Set up a routine</button>
+              <div class="bar"><button class="link" onClick={() => openOverlay({ type: 'backup' })}>Restore from a backup file</button></div>
+            </div>
+          </div>
+        </>
+      );
+    }
     return (
       <>
         <Banner />
@@ -20,15 +57,7 @@ export function Today() {
         <div class="empty">
           <p>No routines yet. Add the lifts you do and the weights your gym has, and this screen will have your next session ready.</p>
           <button class="btn" onClick={() => setTab('plan')}>Set up a routine</button>
-          {isEmpty() ? (
-            <>
-              <p class="muted small" style="margin-top:8px">Already keeping a log somewhere else?</p>
-              <button class="btn ghost" onClick={() => openOverlay({ type: 'sync' })}>Sync with another device</button>
-              <button class="btn ghost" onClick={() => openOverlay({ type: 'backup' })}>Restore from a backup</button>
-            </>
-          ) : (
-            <button class="btn ghost" onClick={() => openOverlay({ type: 'run', target: { kind: 'solo' } })}>Log a run</button>
-          )}
+          <button class="btn ghost" onClick={() => openOverlay({ type: 'run', target: { kind: 'solo' } })}>Log a run</button>
         </div>
       </>
     );
@@ -86,13 +115,21 @@ function Active({ A }: { A: ActiveDoc }) {
   const step = nextStep(A), ci = step ? step.li : -1, doneN = A.lifts.filter(liftDone).length;
   const any = !!A.run || A.lifts.some((l) => l.sets.length);
   const stale = A.date !== todayStr();
+  // Checked again every minute, so a phone left on this screen overnight still asks.
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => tick((n) => n + 1), 60_000);
+    return () => clearInterval(id);
+  }, []);
+  const forgotten = leftOpen(A, todayStr(), Date.now());
+  const endedAt = lastSetTime(A);
   // When the open lift is part of a circuit, the card shows the whole circuit.
   const cid = ci !== -1 ? A.lifts[ci].cid : undefined;
   const inCard = (i: number) => (cid ? A.lifts[i].cid === cid : i === ci);
   const cardFrom = A.lifts.findIndex((_, i) => inCard(i));
 
-  const finish = () => {
-    const s = buildSession(A);
+  const finish = (asOf?: number) => {
+    const s = withEffort(buildSession(A, Date.now(), asOf), getConfig().prefs);
     finishActive(s);
     window.scrollTo(0, 0);
     openOverlay({ type: 'report', id: s.id });
@@ -120,7 +157,22 @@ function Active({ A }: { A: ActiveDoc }) {
       <div class="segs" aria-hidden="true">
         {A.lifts.map((l, i) => <i key={i} class={i === ci ? 'c' : liftDone(l) ? 'd' : ''} />)}
       </div>
-      {stale ? <p class="note" role="status">This session was started on {longDate(A.date)}. Finishing it files it under that day.</p> : null}
+      {forgotten ? (
+        <section class="note open" role="status" aria-label="Workout left open">
+          <p><b>This workout was left open.</b></p>
+          <p>
+            {endedAt
+              ? 'The last set was logged ' + longDate(dateStr(new Date(endedAt))) + ' at ' + timeOfDay(endedAt) + '.'
+              : 'It was started ' + longDate(A.date) + (any ? '.' : ' and nothing has been logged in it.')}
+            {any ? ' Finishing files it under ' + (stale ? longDate(A.date) : 'today') + (endedAt ? ', ending at that set.' : '.') : ''}
+          </p>
+          <div class="stack-v">
+            {any ? <button class="btn" onClick={() => finish(endedAt ?? (Date.parse(A.startedAt) || undefined))}>{endedAt ? 'Finish it as of the last set' : 'Finish it'}</button> : null}
+            <button class="btn ghost" onClick={() => updateActive((a) => { a.resumedAt = Date.now(); })}>Keep going</button>
+            <Confirm ask="Discard it" yes="Discard this workout" no="Don’t discard" onYes={() => { setActive(null); window.scrollTo(0, 0); }} />
+          </div>
+        </section>
+      ) : stale ? <p class="note" role="status">This session was started on {longDate(A.date)}. Finishing it files it under that day.</p> : null}
 
       {rows((i) => ci === -1 || i < cardFrom)}
       {ci === -1 ? null : cid ? <CircuitCard A={A} cid={cid} now={circuitStep(A, cid)?.li ?? -1} /> : <CurLift A={A} l={A.lifts[ci]} i={ci} />}
@@ -136,7 +188,7 @@ function Active({ A }: { A: ActiveDoc }) {
       </ul>
 
       <div class="gap stack-v">
-        <button class={'btn' + (ci === -1 ? '' : ' ghost')} disabled={!any} onClick={finish}>Finish session</button>
+        <button class={'btn' + (ci === -1 && !forgotten ? '' : ' ghost')} disabled={!any} onClick={() => finish()}>Finish session</button>
         <Confirm
           ask="Discard session" yes="Discard this session" no="Keep going"
           onYes={() => { setActive(null); window.scrollTo(0, 0); }}

@@ -71,7 +71,8 @@ export function SyncSheet() {
       const hadData = !isEmpty();
       await connect(token, r);
       setToken('');
-      toast(hadData ? 'Connected. This device and the repository now match.' : 'Connected. Your log is here.');
+      const got = getSessions().length;
+      toast(hadData ? 'Connected. This device and the repository now match.' : got ? 'Connected. ' + plural(got, 'session') + ' and your plan are here.' : 'Connected. Changes will sync from now on.');
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Couldn’t connect.');
     }
@@ -86,19 +87,19 @@ export function SyncSheet() {
       <ol class="steps">
         <li>
           <p><b>A private repository for the log.</b></p>
-          <p class="small muted">If you don’t have one yet, create it. The name training-log-data is what the app looks for.</p>
+          <p class="small muted">Already syncing on another device? Then you have it: use the same one. If not, create it. The name training-log-data is what the app looks for.</p>
           <a class="link" href={NEW_REPO_URL} target="_blank" rel="noopener noreferrer">Create it on GitHub</a>
         </li>
         <li>
-          <p><b>A token that can only touch that repository.</b></p>
+          <p><b>A token for this device.</b></p>
           <p class="small muted">
-            On the page this opens: under Repository access choose “Only select repositories” and pick training-log-data. Under Permissions, Repositories, set Contents to “Read and write”. Then generate the token and copy it.
+            A fine-grained personal access token. On the page this opens, set two things. Repository access: “Only select repositories”, then pick training-log-data. Permissions, Repository permissions: Contents, “Read and write”. Nothing else is needed. Generate the token and copy it.
           </p>
           <a class="link" href={NEW_TOKEN_URL} target="_blank" rel="noopener noreferrer">Create the token on GitHub</a>
         </li>
         <li>
           <p><b>Paste the token here.</b></p>
-          <p class="small muted">It stays on this device and is only ever sent to GitHub.</p>
+          <p class="small muted">It stays on this device and is only ever sent to GitHub. If the repository already holds a log, all of it arrives here on the first sync. Nothing on this device replaces it.</p>
         </li>
       </ol>
       {err ? <p class="note" role="alert" style="margin-top:14px;margin-bottom:0">{err}</p> : null}
@@ -256,7 +257,7 @@ export function InstallSheet() {
           <li><p>Click the <b>install icon</b> at the right end of the address bar.</p><p class="small muted">It looks like a screen with a down arrow. It’s also under the browser menu as “Install Training Log”.</p></li>
         </ol>
       )}
-      <p class="small muted gap">Do this once on each device. To put your log on a second device, set up Sync or bring in a backup there.</p>
+      <p class="small muted gap">Do this once on each device. The installed app keeps itself up to date. To bring your log to this device, set up Sync, before or after installing.</p>
     </Sheet>
   );
 }

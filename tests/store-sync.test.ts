@@ -362,6 +362,42 @@ describe('sync', () => {
       expect(pushed.updatedAt).toBeGreaterThan(Date.now() + 3_599_000);
     });
 
+    it('when a new device set a body weight and nothing else, and the plan it meets is older', async () => {
+      const gh = fakeGitHub();
+      gh.seed({ config: config({ updatedAt: 50 }), s_20260302: session('2026-03-02', [did(PRESS, sets(30, 10))]) });
+      store.saveConfig((c) => { c.prefs.bodyWeight = 171.5; }); // stamped now, far newer than the synced plan
+      await connect();
+      const here = store.getConfig(), there = gh.docs().config as ConfigDoc;
+      for (const c of [here, there]) {
+        expect(c.routines.map((r) => r.id)).toEqual(['a', 'b']);
+        expect(Object.keys(c.lifts)).toHaveLength(4);
+        expect(c.prefs.bodyWeight).toBe(171.5); // the one thing worth keeping from the new device
+      }
+      expect(store.getSessions()).toHaveLength(1);
+    });
+
+    it('when a new device has never touched its settings at all', async () => {
+      const gh = fakeGitHub();
+      const seeded = { config: config({ updatedAt: 50, prefs: { unit: 'kg', dist: 'km', restSec: 120, bodyWeight: 77.5 } }), s_20260302: session('2026-03-02', [did(PRESS, sets(30, 10))], { minutes: 41, kcal: 185 }) };
+      gh.seed(seeded);
+      await connect();
+      expect(store.getConfig()).toEqual(seeded.config);
+      expect(store.getSessions()[0]).toMatchObject({ minutes: 41, kcal: 185 });
+      expect(gh.puts).toBe(0); // nothing of the new device's was written over the synced file
+      expect(gh.docs()).toEqual(seeded);
+    });
+
+    it('when a new device starts a workout before connecting, with no plan of its own', async () => {
+      const gh = fakeGitHub();
+      gh.seed({ config: config({ updatedAt: 50 }) });
+      store.saveConfig((c) => { c.prefs.restSec = 60; });
+      store.putSession(session('2026-04-01', [], { id: 's_new', routineId: '', routineName: 'Run', run: { mi: 2, min: 19, note: '' } }));
+      await connect();
+      expect((gh.docs().config as ConfigDoc).routines.map((r) => r.id)).toEqual(['a', 'b']);
+      expect(Object.keys(gh.docs()).sort()).toEqual(['config', 's_new']);
+      expect(store.getConfig().prefs.restSec).toBe(90); // the synced plan's settings came with it
+    });
+
     it('on later syncs too, not only the first', async () => {
       const gh = fakeGitHub();
       gh.seed({ config: config({ updatedAt: 50 }) });
@@ -387,6 +423,42 @@ describe('sync', () => {
     expect(gh.puts).toBe(puts);
     await reload();
     expect(store.isEmpty()).toBe(true);
+  });
+
+  it('carries length, calories, source and set times through sync, backup and a session edit', async () => {
+    const gh = fakeGitHub();
+    const run = session('2026-03-03', [], { id: 'strava_700001', routineId: '', routineName: 'Hike', run: { mi: 6.4, min: 171, note: '' }, minutes: 171, kcal: 902, source: { app: 'strava', id: '700001' } });
+    const lifted = session('2026-03-02', [did(PRESS, [{ w: 30, r: 10, t: 1772474400000 }, { w: 30, r: 9, t: 1772474580000 }])], { minutes: 44, kcal: 203, source: { app: 'artifact', id: 'w_12' } });
+    gh.seed({ config: config(), [run.id]: run, [lifted.id]: lifted });
+    await connect();
+    expect(store.sessionById(run.id)).toEqual(run);
+    expect(store.sessionById(lifted.id)).toEqual(lifted);
+
+    store.updateSession(lifted.id, (x) => { x.note = 'felt strong'; });
+    await sync.syncNow();
+    expect(gh.docs()[lifted.id]).toMatchObject({ note: 'felt strong', minutes: 44, kcal: 203, source: { app: 'artifact', id: 'w_12' } });
+    expect((gh.docs()[lifted.id] as SessionDoc).lifts[0].sets[1].t).toBe(1772474580000);
+    expect(gh.docs()[run.id]).toEqual(run);
+
+    const { exportJson, parseLog: parse } = await import('../src/lib/backup');
+    const back = parse(exportJson(store.allDocs())).docs;
+    expect(back[run.id]).toEqual(run);
+    expect(back[lifted.id]).toMatchObject({ minutes: 44, kcal: 203 });
+    await reload();
+    expect(store.sessionById(run.id)).toEqual(run);
+  });
+
+  it('puts back fields an older version of the app stripped from the synced file', async () => {
+    const gh = fakeGitHub();
+    const full = session('2026-03-02', [did(PRESS, [{ w: 30, r: 10, t: 1772474400000 }])], { minutes: 44, kcal: 203 });
+    gh.seed({ config: config(), [full.id]: full });
+    await connect();
+    // An older client rewrites the file: same stamp, but without what it doesn't know about.
+    const stripped = session('2026-03-02', [did(PRESS, sets(30, 10))]);
+    gh.seed({ config: config(), [stripped.id]: stripped });
+    await sync.syncNow();
+    expect(store.sessionById(full.id)).toEqual(full);
+    expect(gh.docs()[full.id]).toEqual(full);
   });
 
   it('writes back entries it does not understand instead of dropping them', async () => {

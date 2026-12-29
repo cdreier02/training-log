@@ -31,8 +31,15 @@ export function mergeDocs(local: DocMap, remote: DocMap): MergeResult {
     if (b && !a) { merged[id] = b; takeRemote.push(id); continue; }
     if (a.updatedAt > b.updatedAt) { merged[id] = a; remoteStale = true; }
     else if (b.updatedAt > a.updatedAt) { merged[id] = b; takeRemote.push(id); }
-    else if (canon(a) === canon(b)) merged[id] = a;
-    else { merged[id] = b; takeRemote.push(id); } // same stamp, different content: pick one side everywhere
+    else {
+      // Same stamp. If the content differs too, pick one copy everywhere: the one that
+      // carries more. That is what brings back fields an older version of the app left
+      // out when it rewrote the file (it keeps the stamp but drops what it doesn't know).
+      const ca = canon(a), cb = canon(b);
+      if (ca === cb) merged[id] = a;
+      else if (ca.length > cb.length || (ca.length === cb.length && ca > cb)) { merged[id] = a; remoteStale = true; }
+      else { merged[id] = b; takeRemote.push(id); }
+    }
   }
   return { merged, takeRemote, remoteStale };
 }

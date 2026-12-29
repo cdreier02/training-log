@@ -80,7 +80,12 @@ function settlePlans(remote: DocMap): void {
   if (mine && theirs) {
     if (!device().lastSyncAt) commitDoc(combineConfigs(lc, rc, 0), floor);
   } else if (mine && rc.updatedAt >= lc.updatedAt) commitDoc(lc, floor);
-  else if (theirs && lc.updatedAt >= rc.updatedAt) commitDoc(rc, floor);
+  else if (theirs && lc.updatedAt >= rc.updatedAt) {
+    // The synced plan wins whole. The one thing kept from here is a body weight entered
+    // on the way in, if the synced plan has none: it's a fact about the person, not a plan.
+    const bw = rc.prefs.bodyWeight ?? (lc.prefs.unit === rc.prefs.unit ? lc.prefs.bodyWeight : undefined);
+    commitDoc(bw ? { ...rc, prefs: { ...rc.prefs, bodyWeight: bw } } : rc, floor);
+  }
 }
 
 /** Thrown inside a sync that should stop quietly: the device was disconnected or erased meanwhile. */

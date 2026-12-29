@@ -38,10 +38,22 @@ describe('mergeDocs', () => {
     const l = map(a, tomb(b.id, b.updatedAt + 9)), r = map({ ...a, updatedAt: a.updatedAt + 1, note: 'x' }, b);
     expect(canon(mergeDocs(l, r).merged)).toBe(canon(mergeDocs(r, l).merged));
   });
-  it('settles equal stamps with different content in favor of the synced copy', () => {
+  it('settles equal stamps with different content the same way on every device', () => {
     const x = { ...a, note: 'one' }, y = { ...a, note: 'two' };
     expect((mergeDocs(map(x), map(y)).merged[a.id] as SessionDoc).note).toBe('two');
     expect(mergeDocs(map(x), map(y)).takeRemote).toEqual([a.id]);
+    expect((mergeDocs(map(y), map(x)).merged[a.id] as SessionDoc).note).toBe('two');
+    expect(mergeDocs(map(y), map(x)).remoteStale).toBe(true);
+  });
+  it('at equal stamps keeps the copy that carries more, so an older app version cannot strip fields', () => {
+    const full: SessionDoc = { ...a, minutes: 48, kcal: 230, source: { app: 'artifact', id: 'w_3' } };
+    const mine = mergeDocs(map(full), map(a));
+    expect(mine.merged[a.id]).toEqual(full);
+    expect(mine.takeRemote).toEqual([]);
+    expect(mine.remoteStale).toBe(true); // and it is written back
+    const theirs = mergeDocs(map(a), map(full));
+    expect(theirs.merged[a.id]).toEqual(full);
+    expect(theirs.takeRemote).toEqual([a.id]);
   });
 });
 
