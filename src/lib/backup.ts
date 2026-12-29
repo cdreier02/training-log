@@ -32,6 +32,8 @@ function normSet(v: unknown): SetRec | null {
   const r = fin(v.r);
   const s: SetRec = { w: nonNeg(v.w), r: r == null ? null : Math.max(0, Math.min(999, Math.round(r))) };
   if (v.feel === 'easy' || v.feel === 'good' || v.feel === 'hard') s.feel = v.feel;
+  const t = fin(v.t);
+  if (t != null && t > 0 && t < 1e14) s.t = Math.round(t);
   return s;
 }
 
@@ -108,7 +110,10 @@ export function normLiftDef(v: unknown, idHint: string): LiftDef | null {
 
 function normPrefs(v: unknown): Prefs {
   if (!isObj(v)) return { ...DEFAULT_PREFS };
-  return { unit: v.unit === 'kg' ? 'kg' : 'lb', dist: v.dist === 'km' ? 'km' : 'mi', restSec: int(v.restSec, 0, 900, DEFAULT_PREFS.restSec) };
+  const p: Prefs = { unit: v.unit === 'kg' ? 'kg' : 'lb', dist: v.dist === 'km' ? 'km' : 'mi', restSec: int(v.restSec, 0, 900, DEFAULT_PREFS.restSec) };
+  const bw = fin(v.bodyWeight);
+  if (bw != null && bw >= 20 && bw <= 1000) p.bodyWeight = Math.round(bw * 10) / 10;
+  return p;
 }
 
 function stamp(v: unknown, fallback: number): number {
@@ -203,6 +208,14 @@ export function normalizeDoc(raw: unknown, idHint = ''): Doc | null {
       const fb: Feedback = { text: raw.feedback.text.slice(0, 20000), at: isDateStr(raw.feedback.at) ? raw.feedback.at : raw.date };
       if (raw.feedback.truncated === true) fb.truncated = true;
       s.feedback = fb;
+    }
+    const minutes = fin(raw.minutes);
+    if (minutes != null && minutes > 0) s.minutes = Math.min(6000, Math.round(minutes * 10) / 10);
+    const kcal = fin(raw.kcal);
+    if (kcal != null && kcal >= 1) s.kcal = Math.min(50000, Math.round(kcal));
+    if (isObj(raw.source) && (raw.source.app === 'strava' || raw.source.app === 'artifact')) {
+      const sid = typeof raw.source.id === 'number' ? String(raw.source.id) : str(raw.source.id, 80);
+      if (sid) s.source = { app: raw.source.app, id: sid };
     }
     return s;
   }

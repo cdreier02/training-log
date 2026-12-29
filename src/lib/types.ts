@@ -12,6 +12,8 @@ export interface SetRec {
   w: number;
   r: number | null;
   feel?: Feel;
+  /** When the set was logged, in milliseconds since the epoch. Older sets don't have it. */
+  t?: number;
 }
 
 export interface PlanSet {
@@ -61,6 +63,8 @@ export interface Prefs {
   dist: DistUnit;
   /** Default rest target in seconds. 0 turns the timer off. */
   restSec: number;
+  /** Body weight in `unit`, used only to estimate calories. Left out when not given. */
+  bodyWeight?: number;
 }
 
 export interface SessionLift {
@@ -142,6 +146,18 @@ export interface SessionDoc extends DocBase {
   run?: Run | null;
   note?: string;
   feedback?: Feedback;
+  /** How long the workout took, in minutes. Worked out from the sets, or corrected by hand. */
+  minutes?: number;
+  /** Estimated calories burned, a whole number. Left out when there's no body weight to go on. */
+  kcal?: number;
+  /** Where the session came from, when it wasn't logged in this app. */
+  source?: Source;
+}
+
+export interface Source {
+  app: 'strava' | 'artifact';
+  /** The session's id in that app, so importing twice can't make two of it. */
+  id: string;
 }
 
 /** What is left behind when something is deleted, so the deletion reaches other devices. */

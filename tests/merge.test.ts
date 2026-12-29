@@ -133,6 +133,22 @@ describe('normalizeDoc', () => {
     expect(s.run).toBeUndefined();
     expect(s.note).toHaveLength(500);
   });
+  it('keeps the calorie log fields, the source, and when each set was logged', () => {
+    const raw = { type: 'session', date: '2026-03-02', lifts: [{ id: 'press', sets: [{ w: 30, r: 10, t: 1772474400000 }, { w: 30, r: 9, t: 'later' }] }], minutes: 47.26, kcal: 212.6, source: { app: 'artifact', id: 'w_17' }, future: 1 };
+    const s = normalizeDoc(raw, 's_1') as SessionDoc;
+    expect(s).toMatchObject({ minutes: 47.3, kcal: 213, source: { app: 'artifact', id: 'w_17' } });
+    expect(s.lifts[0].sets).toEqual([{ w: 30, r: 10, t: 1772474400000 }, { w: 30, r: 9 }]);
+    expect(normalizeDoc(JSON.parse(JSON.stringify(s)))).toEqual(s);
+    const run = normalizeDoc({ id: 'strava_901', type: 'session', date: '2026-03-03', routineName: 'Hike', lifts: [], run: { mi: 4.2, min: 95, note: '' }, minutes: 95, source: { app: 'strava', id: 901 } }) as SessionDoc;
+    expect(run).toMatchObject({ routineName: 'Hike', lifts: [], run: { mi: 4.2, min: 95 }, source: { app: 'strava', id: '901' } });
+    const bad = normalizeDoc({ type: 'session', date: '2026-03-02', lifts: [], minutes: -4, kcal: 'lots', source: { app: 'elsewhere', id: 'x' } }, 's_2') as SessionDoc;
+    expect(bad.minutes).toBeUndefined();
+    expect(bad.kcal).toBeUndefined();
+    expect(bad.source).toBeUndefined();
+    const cfg = normalizeDoc({ id: 'config', routines: [], lifts: {}, prefs: { unit: 'kg', bodyWeight: 81.24 } }) as ConfigDoc;
+    expect(cfg.prefs.bodyWeight).toBe(81.2);
+    expect((normalizeDoc({ id: 'config', routines: [], lifts: {}, prefs: { bodyWeight: 3 } }) as ConfigDoc).prefs.bodyWeight).toBeUndefined();
+  });
   it('keeps a deletion marker as a deletion', () => {
     expect(normalizeDoc({ id: 's_1', deleted: true, updatedAt: 9 })).toEqual({ id: 's_1', type: 'tombstone', deleted: true, updatedAt: 9 });
   });
