@@ -9,6 +9,7 @@ import { render } from 'preact';
 import { App } from './app';
 import { applyTheme } from './lib/device';
 import { initFeedback } from './lib/feedback';
+import { initFoodLog } from './lib/foodlog';
 import { loadStore } from './lib/store';
 import { initSync } from './lib/sync';
 import { initPwa } from './pwa';
@@ -23,4 +24,5 @@ void loadStore().then(() => {
   initSync();
   initPwa();
   initFeedback();
+  initFoodLog();
 });

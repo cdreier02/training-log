@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Confirm, Sheet } from '../components/common';
+import { currentWeight, effortPrefs } from '../lib/bodyweight';
 import { isDateStr, longDate, todayStr } from '../lib/dates';
+import { device } from '../lib/device';
 import { estimateKcal } from '../lib/effort';
 import { FEEL_LABEL, isBody, num, runLine, sessionLength } from '../lib/format';
 import { getConfig, sessionById, updateSession } from '../lib/store';
@@ -58,7 +60,7 @@ export function SessionEdit({ id }: { id: string }) {
     if (v !== lengthNow) {
       updateSession(id, (x) => {
         x.minutes = v;
-        const k = x.lifts.length ? estimateKcal(v, getConfig().prefs) : undefined;
+        const k = x.lifts.length ? estimateKcal(v, effortPrefs(getConfig().prefs, device())) : undefined;
         if (k) x.kcal = k;
       });
     }
@@ -67,13 +69,15 @@ export function SessionEdit({ id }: { id: string }) {
   const kcal = useDraft(s?.kcal ? String(s.kcal) : '', (typed) => {
     if (!s) return '';
     const v = Math.round(parseFloat(typed));
-    const next = isFinite(v) && v >= 1 ? Math.min(20000, v) : s.lifts.length ? estimateKcal(sessionLength(s) ?? undefined, getConfig().prefs) : undefined;
+    const next = isFinite(v) && v >= 1 ? Math.min(20000, v) : s.lifts.length ? estimateKcal(sessionLength(s) ?? undefined, effortPrefs(getConfig().prefs, device())) : undefined;
     if (next !== s.kcal) updateSession(id, (x) => { if (next) x.kcal = next; else delete x.kcal; });
     return next ? String(next) : '';
   });
   // The day is held the same way so a half-typed date isn't replaced by the saved one.
   const [day, setDay] = useState(s?.date ?? '');
   useEffect(() => { setDay(s?.date ?? ''); }, [s?.date]);
+
+  const weight = currentWeight(getConfig().prefs, device());
 
   if (!s) return <Sheet title="Edit session"><p class="muted" style="margin-top:14px">This session has been deleted.</p></Sheet>;
   const target = { kind: 'session' as const, id };
@@ -106,12 +110,12 @@ export function SessionEdit({ id }: { id: string }) {
         </div>
         <div class="field">
           <label for="e-kcal">Calories, about</label>
-          <input id="e-kcal" type="number" inputmode="numeric" min="0" step="1" placeholder={getConfig().prefs.bodyWeight ? 'Estimate' : 'Not estimated'} {...kcal} />
+          <input id="e-kcal" type="number" inputmode="numeric" min="0" step="1" placeholder={weight ? 'Estimate' : 'Not estimated'} {...kcal} />
         </div>
       </div>
       <p class="tiny muted" style="margin-top:6px">
-        {getConfig().prefs.bodyWeight
-          ? 'Both are the app’s estimate until you change them. Calories are worked out from the length and your body weight.'
+        {weight
+          ? 'Both are the app’s estimate until you change them. Calories are worked out from the length and your body weight' + (weight.from === 'scale' ? ', taken from your latest weigh-in.' : '.')
           : 'The length is the app’s estimate until you change it. Add your body weight in Settings to have calories estimated.'}
       </p>
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Banner, Choice, Head, Icon } from '../components/common';
+import { currentWeight } from '../lib/bodyweight';
 import { clock, longDate, sincePhrase } from '../lib/dates';
 import { unitW } from '../lib/format';
 import { applyTheme, device, setDevice } from '../lib/device';
@@ -31,19 +32,41 @@ function NavRow(p: { label: string; sub?: string; value?: string; to: Overlay })
   );
 }
 
-/** Optional, and only used to estimate calories. Saved when the field is left, and synced with the plan. */
+/**
+ * Only used to estimate calories. With the food log on the same phone, the latest
+ * weigh-in there is used and nothing needs typing; the field then shows that weight
+ * and says where it came from. A weight typed here is saved when the field is left,
+ * synced with the plan, and used until a newer weigh-in arrives.
+ */
 function BodyWeight() {
   const stored = getConfig().prefs.bodyWeight;
-  const [text, setText] = useState(stored ? String(stored) : '');
+  const d = device();
+  const now = currentWeight(getConfig().prefs, d);
+  const shown = now ? String(now.value) : '';
+  const hasScale = d.scaleLb > 0 && !!d.scaleDate;
+  const [text, setText] = useState(shown);
   const editing = useRef(false);
-  useEffect(() => { if (!editing.current) setText(stored ? String(stored) : ''); }, [stored]);
+  // Set by typing: leaving the field untouched must never turn a weigh-in into a typed weight.
+  const typed = useRef(false);
+  useEffect(() => { if (!editing.current) setText(shown); }, [shown]);
   const commit = () => {
-    editing.current = false;
+    const did = typed.current;
+    editing.current = typed.current = false;
+    if (!did) { setText(shown); return; }
     const v = Math.round(parseFloat(text) * 10) / 10;
     const next = isFinite(v) && v >= 20 && v <= 1000 ? v : undefined;
-    if (text.trim() && next == null) { setText(stored ? String(stored) : ''); return; } // not a weight: put back what was there
-    if (next !== stored) saveConfig((c) => { if (next) c.prefs.bodyWeight = next; else delete c.prefs.bodyWeight; });
-    setText(next ? String(next) : '');
+    if (text.trim() && next == null) { setText(shown); return; } // not a weight: put back what was there
+    if (next == null) {
+      // Cleared: no typed weight any more. A weigh-in, if there is one, is used again.
+      if (stored) saveConfig((c) => { delete c.prefs.bodyWeight; });
+      setDevice({ weightTypedAt: 0 });
+    } else if (next !== now?.value) {
+      if (next !== stored) saveConfig((c) => { c.prefs.bodyWeight = next; });
+      setDevice({ weightTypedAt: Date.now() });
+    }
+    notify();
+    const after = currentWeight(getConfig().prefs, device());
+    setText(after ? String(after.value) : '');
   };
   return (
     <div class="field">
@@ -51,14 +74,18 @@ function BodyWeight() {
       <input
         id="p-bw" type="number" inputmode="decimal" min="20" max="1000" step="0.1" value={text} placeholder="Optional" autocomplete="off" enterkeyhint="done"
         onFocus={() => { editing.current = true; }}
-        onInput={(e) => setText((e.target as HTMLInputElement).value)}
+        onInput={(e) => { typed.current = true; setText((e.target as HTMLInputElement).value); }}
         onBlur={commit}
         onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
       />
-      <p class="tiny muted">
-        {stored
-          ? 'Used to estimate the calories for each session you finish from now on. It’s kept with your log and syncs to your other devices.'
-          : 'With this, each session you finish gets an estimate of the calories it burned. Leave it empty and no estimate is made.'}
+      <p class="tiny muted" data-testid="bw-note">
+        {now?.from === 'scale'
+          ? 'From your weigh-in on ' + longDate(now.date ?? d.scaleDate) + ', read from the food log on this phone. It follows your weigh-ins by itself and is used to estimate calories. Type a different weight to use that until your next weigh-in.'
+          : now && hasScale
+            ? 'This is the weight you typed. Your next weigh-in in the food log replaces it. Clear the field to go back to your weigh-in on ' + longDate(d.scaleDate) + '.'
+            : now
+              ? 'Used to estimate the calories for each session you finish from now on. It’s kept with your log and syncs to your other devices.'
+              : 'With this, each session you finish gets an estimate of the calories it burned. Leave it empty and no estimate is made.'}
       </p>
     </div>
   );

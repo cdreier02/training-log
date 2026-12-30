@@ -46,6 +46,15 @@ When a session is finished the app stores how long it took and, if a body weight
 - Calories are 3.5 MET × body weight in kg × hours, an estimate for lifting. With no body weight set, none is stored.
 - A workout left open (from an earlier day, or with no set for four hours) offers to finish as of its last set, keep going, or discard.
 
+### With the food log on the same phone
+
+If the food log from the same site has been opened on the device, the two work together, with nothing to set up:
+
+- Body weight comes from the latest weigh-in in the food log, so it doesn't have to be typed. Settings shows the number and the day it is from. A weight typed there is used instead until the next weigh-in. The weigh-in is kept on the device only; it is not put in the synced file.
+- A workout that is finished, edited or deleted is passed to the food log, which records what it burned.
+
+The apps talk through a hidden page the food log publishes (`food-log/bridge.html`). On a device without the food log, none of this is loaded and the app behaves as before.
+
 These are in the synced file for other tools to read, such as a calorie log. A session may have `minutes`, `kcal` (a whole number) and `source` (`{ "app": "strava" | "artifact", "id": "..." }` for sessions that came from elsewhere), and a set may have `t`, the time it was logged in milliseconds. All are optional, and older versions of the app read files with or without them.
 
 ### Feedback from Claude
@@ -84,6 +93,7 @@ Pushing to `main` runs the tests, builds, and deploys to GitHub Pages (`.github/
   - `sync.ts` and `github.ts` do the read, merge, write loop against the repository.
   - `backup.ts` reads and writes log files, rebuilding every field so a damaged file can't break the app.
   - `effort.ts` works out a session's length and calories, and spots a workout that was left open.
+  - `bodyweight.ts` picks the body weight to estimate with: a typed one or the food log's latest weigh-in. `foodlog.ts` is the connection to the food log on the same device.
   - `update.ts` decides whether a new version may be switched to without asking; `src/pwa.ts` does the checking and switching.
   - `logic.ts` and `format.ts` are the training rules and the wording: today's plan, records, "50s × 10, 10, 9".
 - `src/views/` are the four tabs. `src/sheets/` are the full-screen sheets that open over them. `src/ui.ts` tracks which are open and ties them to the browser's back button.

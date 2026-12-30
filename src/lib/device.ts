@@ -20,10 +20,20 @@ export interface Device {
   pendingAsk: string;
   installDismissed: boolean;
   lastBackupAt: number;
+  /**
+   * The latest weigh-in in the food log on this phone, in pounds, with its day and
+   * the moment it was taken. 0 and '' when there is none. Read from the food log each
+   * time the app opens; kept here so calories can be estimated with no connection.
+   */
+  scaleLb: number;
+  scaleDate: string;
+  scaleAt: number;
+  /** When a body weight was last typed in Settings on this device. 0 if never (or before this was kept). */
+  weightTypedAt: number;
 }
 
 const KEY = 'tl:device';
-const DEFAULTS: Device = { theme: 'system', keepAwake: false, token: '', repo: '', lastSyncAt: 0, dirty: false, apiKey: '', pendingAsk: '', installDismissed: false, lastBackupAt: 0 };
+const DEFAULTS: Device = { theme: 'system', keepAwake: false, token: '', repo: '', lastSyncAt: 0, dirty: false, apiKey: '', pendingAsk: '', installDismissed: false, lastBackupAt: 0, scaleLb: 0, scaleDate: '', scaleAt: 0, weightTypedAt: 0 };
 
 let cache: Device | null = null;
 

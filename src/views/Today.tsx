@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Banner, Confirm, Head } from '../components/common';
 import { clock, dateStr, longDate, shortDate, timeOfDay, todayStr, weekStart } from '../lib/dates';
+import { effortPrefs } from '../lib/bodyweight';
+import { device } from '../lib/device';
 import { lastSetTime, leftOpen, withEffort } from '../lib/effort';
 import { fmtPlan, fmtSets, isBody, num, plural, runLine } from '../lib/format';
 import { buildSession, circuitProgress, circuitStep, lastEntry, liftDone, newActive, nextStep, nudge, pinAfter, upNext } from '../lib/logic';
@@ -129,7 +131,7 @@ function Active({ A }: { A: ActiveDoc }) {
   const cardFrom = A.lifts.findIndex((_, i) => inCard(i));
 
   const finish = (asOf?: number) => {
-    const s = withEffort(buildSession(A, Date.now(), asOf), getConfig().prefs);
+    const s = withEffort(buildSession(A, Date.now(), asOf), effortPrefs(getConfig().prefs, device()));
     finishActive(s);
     window.scrollTo(0, 0);
     openOverlay({ type: 'report', id: s.id });
